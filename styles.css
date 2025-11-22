@@ -330,5 +330,44 @@ pre {
   .cta-group .btn {
     width: 100%;
   }
+  .section {
+    padding: 3rem 1.5rem;
+  }
+  .hero {
+    padding: 2rem 1.5rem 1rem;
+  }
+  .hero-card {
+    order: 2;
+  }
+  .hero-copy {
+    order: 1;
+  }
+  pre {
+    font-size: 0.75rem;
+  }
+}
+
+.env-alert {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.5rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.env-alert strong {
+  color: var(--text);
+}
+
+.hidden {
+  display: none !important;
+}
+
+@media (max-width: 640px) {
+  .env-alert {
+    font-size: 0.85rem;
+  }
 }
 

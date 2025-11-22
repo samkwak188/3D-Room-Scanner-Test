@@ -10,6 +10,7 @@ const openArBtn = document.querySelector('#openArBtn');
 const copySnippetBtn = document.querySelector('#copySnippet');
 const resetBtn = document.querySelector('#resetApp');
 const openDocsBtn = document.querySelector('#openDocs');
+const bridgeAlert = document.querySelector('#bridgeAlert');
 
 const logStatus = (message) => {
   const item = document.createElement('li');
@@ -18,25 +19,10 @@ const logStatus = (message) => {
   statusLog.prepend(item);
 };
 
-const ensureBridge = () => {
-  if (window.RoomScanBridge?.startCapture) {
-    return true;
-  }
-  logStatus('⚠️ RoomScanBridge missing. Falling back to simulation.');
-  return false;
-};
+const showBridgeAlert = () => bridgeAlert?.classList.remove('hidden');
+const hideBridgeAlert = () => bridgeAlert?.classList.add('hidden');
 
-startScanBtn.addEventListener('click', () => {
-  if (ensureBridge()) {
-    logStatus('Requesting native scan…');
-    window.RoomScanBridge.startCapture({
-      units: 'meters',
-      capturePhotos: true
-    });
-  }
-});
-
-simulateScanBtn.addEventListener('click', () => {
+const simulateCapture = () => {
   logStatus('Simulating RoomPlan capture…');
   setTimeout(() => {
     const fakePayload = {
@@ -51,6 +37,37 @@ simulateScanBtn.addEventListener('click', () => {
     };
     window.dispatchEvent(new CustomEvent('roomscan:result', { detail: fakePayload }));
   }, 1200);
+};
+
+const setupBridgeFallback = () => {
+  if (window.RoomScanBridge?.startCapture) {
+    hideBridgeAlert();
+    return;
+  }
+  showBridgeAlert();
+  window.RoomScanBridge = window.RoomScanBridge || {};
+  window.RoomScanBridge.startCapture = () => {
+    logStatus('Browser preview mode: wrap app in RoomPlan shell for real LiDAR capture.');
+    simulateCapture();
+  };
+  window.RoomScanBridge.cancelCapture = () => {
+    logStatus('Simulated capture cancelled.');
+  };
+};
+
+setupBridgeFallback();
+
+startScanBtn.addEventListener('click', () => {
+  logStatus('Requesting room scan…');
+  window.RoomScanBridge?.startCapture({
+    units: 'meters',
+    capturePhotos: true
+  });
+});
+
+simulateScanBtn.addEventListener('click', () => {
+  showBridgeAlert();
+  simulateCapture();
 });
 
 window.addEventListener('roomscan:result', (event) => {

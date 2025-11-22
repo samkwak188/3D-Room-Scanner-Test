@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>RoomScan Lite – Web Control Center</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./styles.css">
+    <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
+  </head>
+  <body>
+    <header class="hero">
+      <nav class="nav">
+        <div class="logo">RoomScan<span>Lite</span></div>
+        <div class="cta-group">
+          <button class="btn ghost" id="openDocs">Docs</button>
+          <button class="btn primary" id="startScanBtn">Start Room Scan</button>
+        </div>
+      </nav>
+      <div class="hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">Hackathon ready</p>
+          <h1>Hybrid 3D scanning that actually works on iOS.</h1>
+          <p class="hero-desc">
+            Use a tiny native RoomPlan bridge for LiDAR capture, then manage, view, and share
+            fully interactive USDZ/GLB models directly inside this web dashboard.
+          </p>
+          <div class="badge-row">
+            <div class="badge">RoomPlan + Web</div>
+            <div class="badge">LiDAR devices only</div>
+            <div class="badge warning">Photogrammetry fallback</div>
+          </div>
+        </div>
+        <div class="hero-card">
+          <div class="card-header">
+            <p>Capture Status</p>
+            <span class="status-dot idle"></span>
+          </div>
+          <ul class="status-list" id="statusLog">
+            <li>Waiting for device handshake…</li>
+            <li>RoomPlan bridge idle.</li>
+          </ul>
+          <button class="btn full secondary" id="simulateScanBtn">Simulate Capture</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="section flow">
+        <div class="section-header">
+          <p class="eyebrow">Architecture</p>
+          <h2>Two-step pipeline for Polycam-level demos</h2>
+          <p>Keep every visible surface in the web app. Invoke native capture only when sensors are needed.</p>
+        </div>
+        <div class="flow-grid">
+          <article class="flow-card">
+            <span class="step-number">01</span>
+            <h3>Web UI Kickoff</h3>
+            <p>
+              User taps <strong>Start Room Scan</strong>. The PWA calls <code>window.RoomScanBridge.startCapture()</code>
+              (Capacitor / WebKit message handler) to open the native RoomPlan view.
+            </p>
+          </article>
+          <article class="flow-card">
+            <span class="step-number">02</span>
+            <h3>RoomPlan Capture</h3>
+            <p>
+              Native SwiftUI flow guides the user, exports USDZ + parametric JSON, then sends a completion
+              payload back to the web view with file handles or presigned upload URLs.
+            </p>
+          </article>
+          <article class="flow-card">
+            <span class="step-number">03</span>
+            <h3>Web Processing</h3>
+            <p>
+              The browser uploads to object storage, optional worker converts USDZ → GLB, and this dashboard
+              renders the finished model using <code>&lt;model-viewer&gt;</code>.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section class="section viewer" id="viewerSection">
+        <div class="section-header">
+          <p class="eyebrow">Live viewer</p>
+          <h2>Inspect the scan in-browser</h2>
+        </div>
+        <div class="viewer-grid">
+          <model-viewer
+            id="roomViewer"
+            class="viewer-canvas"
+            src="https://modelviewer.dev/shared-assets/models/HDRIEnvironment/glTF/HDRIEnvironment.glb"
+            ar
+            ar-modes="webxr scene-viewer quick-look"
+            tone-mapping="aces"
+            shadow-intensity="0.7"
+            exposure="1.2"
+            camera-controls
+            touch-action="pan-y"
+            auto-rotate
+          >
+            <div class="loading">Preparing mesh…</div>
+          </model-viewer>
+
+          <div class="viewer-panel">
+            <h3>Upload a GLB / USDZ</h3>
+            <p class="sub">
+              Use converted GLB files for instant previews. USDZ uploads are stored and queued for conversion.
+            </p>
+            <label class="dropzone" for="fileInput">
+              <input id="fileInput" type="file" accept=".glb,.gltf,.usdz,.zip" hidden>
+              <span>Drop file or click to browse</span>
+            </label>
+            <div class="panel-row">
+              <span class="label">Current asset</span>
+              <span id="assetName">HDRIEnvironment.glb</span>
+            </div>
+            <div class="panel-row">
+              <span class="label">Dimensions</span>
+              <span id="dimensions">—</span>
+            </div>
+            <div class="panel-row">
+              <span class="label">Capture metadata</span>
+              <span id="metadata">None</span>
+            </div>
+            <button class="btn secondary full" id="openArBtn">Open in AR</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="section code">
+        <div class="section-header">
+          <p class="eyebrow">Bridge contract</p>
+          <h2>JavaScript API expected from the native RoomPlan shell</h2>
+        </div>
+        <div class="code-card">
+          <pre><code id="bridgeSnippet">
+window.RoomScanBridge = {
+  startCapture(options = {}) {
+    // Implemented natively (Capacitor plugin / WKScriptMessageHandler)
+    window.webkit?.messageHandlers?.roomScan?.postMessage({
+      type: 'startCapture',
+      options
+    });
+  },
+  cancelCapture() {
+    window.webkit?.messageHandlers?.roomScan?.postMessage({ type: 'cancelCapture' });
+  },
+  /** Called by native once capture is finished */
+  deliverResult(payload) {
+    // payload: { usdzUrl, glbUrl?, roomJson, stats }
+    window.dispatchEvent(new CustomEvent('roomscan:result', { detail: payload }));
+  }
+};
+          </code></pre>
+          <button class="btn ghost" id="copySnippet">Copy snippet</button>
+        </div>
+      </section>
+
+      <section class="section checklist">
+        <div class="section-header">
+          <p class="eyebrow">Demo script</p>
+          <h2>Hit these beats during the hackathon demo</h2>
+        </div>
+        <ol class="checklist-list" id="demoChecklist">
+          <li><input type="checkbox"> Show the hybrid flow diagram above.</li>
+          <li><input type="checkbox"> Trigger a live scan on a LiDAR iPhone.</li>
+          <li><input type="checkbox"> Let judges orbit the captured room in this viewer.</li>
+          <li><input type="checkbox"> Export a USDZ + share presigned link.</li>
+        </ol>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>Built with RoomPlan, <code>&lt;model-viewer&gt;</code>, and a whole lot of caffeine.</p>
+      <button class="btn ghost" id="resetApp">Reset session</button>
+    </footer>
+
+    <script src="./app.js" type="module"></script>
+  </body>
+</html>
+
